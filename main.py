@@ -13,6 +13,38 @@ set_site_information(
 )
 hide_debug_information()
 set_website_framed(False)
+
+# ----------------------------------------------------------------------------
+# PURPLE THEME (colors + CSS)
+# ----------------------------------------------------------------------------
+
+PURPLE_DARK = "#2e1065"     # black squares, page text
+PURPLE_MAIN = "#6d28d9"     # headers, buttons, grid lines
+PURPLE_LIGHT = "#ede9fe"    # page background
+PURPLE_MUTED = "#8b7bb0"    # struck-through clue text
+
+THEME_CSS = [
+    ("body", f"background-color: {PURPLE_LIGHT} !important; color: {PURPLE_DARK} !important;"),
+    ("h1, h2, h3, h4", f"color: {PURPLE_MAIN} !important;"),
+    ("a", f"color: {PURPLE_MAIN} !important;"),
+    ('button, input[type="submit"], input[type="button"]',
+     f"background-color: {PURPLE_MAIN} !important; color: white !important; "
+     f"border: 1px solid {PURPLE_DARK} !important; border-radius: 6px;"),
+    ('button:hover, input[type="submit"]:hover, input[type="button"]:hover',
+     f"background-color: {PURPLE_DARK} !important; color: white !important;"),
+    ('input[type="checkbox"]', f"accent-color: {PURPLE_MAIN};"),
+    # Clue text is struck through the moment its box is checked, and goes back to
+    # normal the moment it is unchecked (pure CSS, so no page reload is needed).
+    ('input[type="checkbox"]:checked ~ span',
+     f"text-decoration: line-through; color: {PURPLE_MUTED};"),
+    ('div:has(> input[type="checkbox"]:checked) > span',
+     f"text-decoration: line-through; color: {PURPLE_MUTED};"),
+]
+try:
+    for css_selector, css_rules in THEME_CSS:
+        add_website_css(css_selector, css_rules)
+except (NameError, TypeError):
+    pass    # this version of Drafter has no add_website_css; the site keeps its default look
 # ----------------------------------------------------------------------------
 # CONSTANTS (including each puzzle's Qs and As)
 # ----------------------------------------------------------------------------
@@ -697,6 +729,10 @@ def is_checked(value) -> bool:
     """
     if isinstance(value, bool):
         return value
+    if isinstance(value, (list, tuple)):
+        if len(value) == 0:
+            return False
+        return is_checked(value[-1])
     return str(value).strip().lower() in ("true", "on", "1", "yes")
  
  
@@ -719,11 +755,11 @@ def build_cell(state: State, puzzle: int, row: int, col: int, numbers: dict[str,
     size = "36px"
     if not is_white(puzzle, row, col):
         return Div(style_width=size, style_height=size,
-                   style_background_color="black", style_box_sizing="border-box")
+                   style_background_color=PURPLE_DARK, style_box_sizing="border-box")
  
     key = cell_key(puzzle, row, col)
     letter = state.entries.get(key, "")
-    color = "black"
+    color = PURPLE_DARK
     if letter != "" and letter != get_solution(puzzle)[row][col]:
         color = "red"
  
@@ -740,7 +776,7 @@ def build_cell(state: State, puzzle: int, row: int, col: int, numbers: dict[str,
                           style_text_transform="uppercase",
                           style_background_color="transparent", style_color=color))
     return Div(*pieces, style_position="relative", style_width=size, style_height=size,
-               style_border="1px solid black", style_box_sizing="border-box")
+               style_border=f"1px solid {PURPLE_MAIN}", style_box_sizing="border-box")
  
  
 def build_grid(state: State, puzzle: int):
@@ -776,11 +812,9 @@ def build_clue_column(state: State, puzzle: int, direction: str):
     for clue in state.clues:
         if clue.puzzle == puzzle and clue.direction == direction:
             label = f"{clue.number}. {clue.text}"
-            if clue.crossed_out:
-                words = Span(label, style_text_decoration="line-through", style_color="gray")
-            else:
-                words = Span(label)
-            items.append(Div(CheckBox(clue_field(clue), clue.crossed_out), words))
+            # The box is rendered checked if it was saved as checked, and the theme CSS
+            # strikes the clue through whenever its box is checked.
+            items.append(Div(CheckBox(clue_field(clue), clue.crossed_out), Span(label)))
     return Div(*items)
  
  
